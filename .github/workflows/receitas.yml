@@ -1,0 +1,38 @@
+name: receitas
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Hefesto-Team/hefesto-mod-imersao
+          path: .extensao
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cada receita passa pelo validador da extensão
+        run: python3 ferramentas/validar.py --extensao .extensao
+      - name: O índice assinado no fecho do PR aceito
+        if: github.event_name == 'push'
+        env:
+          HEFESTO_RECEITAS_SEMENTE: ${{ secrets.HEFESTO_RECEITAS_SEMENTE }}
+        run: |
+          python3 ferramentas/indice.py --extensao .extensao --assinar
+          python3 ferramentas/indice.py --extensao .extensao --conferir
+          if ! git diff --quiet -- indice.json indice.json.minisig; then
+            git config user.name "hefesto-receitas"
+            git config user.email "receitas@users.noreply.github.com"
+            git add indice.json indice.json.minisig
+            git commit -m "chore(indice): o índice assinado com as receitas de agora"
+            git push
+          fi
