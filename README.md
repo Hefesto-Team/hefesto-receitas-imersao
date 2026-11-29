@@ -18,7 +18,7 @@ mesma que a extensão traz estudada: o índice assinado a lista quando o CI roda
 
 ## Mandar uma receita
 
-1. Escreva a receita em JSON, no formato 1 que o README da extensão descreve (o Estúdio saiu da extensão em 16/11/2026).
+1. Escreva a receita em JSON, no formato 1 que o README da extensão descreve.
 2. Abra um PR com o arquivo em `steam/<chave>/<nome>.json`, com a `jogo.chave` igual à da pasta.
 3. O CI roda o validador da extensão (`ferramentas/validar.py`): o formato, os 64 KB, as
    expressões sem chamada fora da lista (sem `eval` nem `import`), a chave do jogo e, na receita
