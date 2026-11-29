@@ -1,26 +1,30 @@
 #!/usr/bin/env python3
 """O validador do repositório: cada receita passa pelo validador da extensão antes de entrar.
 
-Roda no CI de cada PR, com a extensão ``hefesto-mod-imersao`` ao lado (``--extensao``). Recusa o
-arquivo fora de ``steam/<chave>/<nome>.json``, a receita que o formato da extensão recusa (campo
-desconhecido, mais de 64 KB, expressão com chamada fora da lista, que é onde o ``eval`` e o
-``import`` escondidos caem), a receita de outro jogo que não o da pasta e a que lê a memória sem
-declarar as ``builds`` para as quais o endereço vale. Confere também o ``anticheat.json``.
+Roda no CI de cada PR, com a extensão ``hefesto-mod-imersao`` ao lado (``--extensao``). Recusa todo
+arquivo que não seja receita em ``steam/<chave>/<nome>.json`` nem um dos arquivos conhecidos do
+repositório (:data:`CONHECIDOS`), em qualquer profundidade, e o atalho (link simbólico) em qualquer
+lugar; recusa a receita que o formato da extensão recusa (campo desconhecido, mais de 64 KB,
+expressão com chamada fora da lista, que é onde o ``eval`` e o ``import`` escondidos caem), a
+receita de outro jogo que não o da pasta e a que lê a memória sem declarar as ``builds`` para as
+quais o endereço vale. O aviso de anticheat não mora aqui: é o do Hefesto, na chave «Memória neste
+jogo».
 """
 from __future__ import annotations
 
 import argparse
-import json
-import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 RAIZ = Path(__file__).resolve().parents[1]
-SOLTOS = {"README.md", "LICENSE", "LICENSE-RECEITAS", "anticheat.json", "indice.json",
-          "indice.json.minisig", ".gitignore"}
-PASTAS_DA_CASA = {"ferramentas", ".github", ".git"}
-CHAVE = re.compile(r"^steam_app_[0-9]{1,12}$")
+CONHECIDOS = frozenset({
+    "README.md", "LICENSE", "LICENSE-RECEITAS", "indice.json", "indice.json.minisig", ".gitignore",
+    ".github/workflows/receitas.yml", "ferramentas/indice.py", "ferramentas/validar.py",
+    "testes/test_ferramentas.py",
+})
+PASTA_DA_EXTENSAO = ".extensao"
 
 
 def carregar_a_extensao(pasta: Path) -> Any:
@@ -33,24 +37,32 @@ def carregar_a_extensao(pasta: Path) -> Any:
     return comunidade
 
 
-def ler_o_anticheat(raiz: Path) -> tuple[set[str], list[str]]:
-    """As chaves dos jogos com anticheat e os erros do arquivo."""
+def _rastreados(raiz: Path) -> set[str]:
+    """Os caminhos que o git rastreia (vazio fora de um checkout)."""
     try:
-        dados = json.loads((raiz / "anticheat.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        return set(), [f"anticheat.json: não se lê ({exc})"]
-    jogos = dados.get("jogos") if isinstance(dados, dict) and dados.get("formato") == 1 else None
-    if not isinstance(jogos, list):
-        return set(), ["anticheat.json: falta «formato» 1 e a lista «jogos»"]
-    chaves: set[str] = set()
-    erros: list[str] = []
-    for i, jogo in enumerate(jogos):
-        if (not isinstance(jogo, dict) or set(jogo) != {"chave", "nome", "fonte"}
-                or not CHAVE.match(str(jogo.get("chave")))):
-            erros.append(f"anticheat.json: o jogo {i} pede «chave», «nome» e «fonte»")
+        feito = subprocess.run(["git", "-C", str(raiz), "ls-files", "-z"], capture_output=True,
+                               check=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    return {p for p in feito.stdout.decode("utf-8", "replace").split("\0") if p}
+
+
+def arquivos_do_repositorio(raiz: Path) -> list[str]:
+    """Todo arquivo e atalho do repositório, relativo à raiz, fora a pasta ``.git`` e, quando o
+    git não os rastreia, o ``__pycache__`` e a extensão que o CI baixa em ``.extensao``."""
+    rastreados = _rastreados(raiz)
+    achados = []
+    for caminho in sorted(raiz.rglob("*")):
+        relativo = caminho.relative_to(raiz).as_posix()
+        if relativo == ".git" or relativo.startswith(".git/"):
             continue
-        chaves.add(jogo["chave"])
-    return chaves, erros
+        partes = relativo.split("/")
+        if relativo not in rastreados and (
+                "__pycache__" in partes or partes[0] == PASTA_DA_EXTENSAO):
+            continue
+        if caminho.is_symlink() or caminho.is_file():
+            achados.append(relativo)
+    return achados
 
 
 def receitas(raiz: Path) -> list[Path]:
@@ -63,14 +75,16 @@ def validar(raiz: Path, extensao: Any) -> list[str]:
     from receita.formato import ReceitaRecusada, ler_receita
 
     erros: list[str] = []
-    for item in sorted(raiz.iterdir()):
-        if item.name not in SOLTOS | PASTAS_DA_CASA | {"steam"}:
-            erros.append(f"{item.name}: fora do lugar (as receitas moram em steam/<chave>/)")
-    _, do_anticheat = ler_o_anticheat(raiz)
-    erros += do_anticheat
+    for relativo in arquivos_do_repositorio(raiz):
+        if (raiz / relativo).is_symlink():
+            erros.append(f"{relativo}: atalho não entra (só o arquivo de verdade)")
+        elif relativo not in CONHECIDOS and not relativo.startswith("steam/"):
+            erros.append(f"{relativo}: fora do lugar (as receitas moram em steam/<chave>/)")
     for arquivo in receitas(raiz):
         relativo = arquivo.relative_to(raiz).as_posix()
-        achado = extensao.CAMINHO_DA_RECEITA.match(relativo)
+        if arquivo.is_symlink():
+            continue
+        achado = extensao.CAMINHO_DA_RECEITA.fullmatch(relativo)
         if not achado:
             erros.append(f"{relativo}: fora de steam/<chave>/<nome>.json (nome em minúsculas e hífen)")
             continue

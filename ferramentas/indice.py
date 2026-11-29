@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """O ``indice.json`` e a assinatura dele, no fecho de cada PR aceito.
 
-``--assinar`` monta o índice (cada receita com a chave, o caminho, o tamanho, a soma SHA-256, se lê
-a memória e se o jogo está no ``anticheat.json``) e o assina com a semente de
-``HEFESTO_RECEITAS_SEMENTE`` (64 hex da semente e 16 hex da identidade da chave), no formato do
-minisign. ``--conferir`` refaz o índice e confere que o publicado é ele, assinado pela chave
+``--assinar`` monta o índice (cada receita com a chave, o caminho, o tamanho, a soma SHA-256 e se lê
+a memória) e o assina com a semente de ``HEFESTO_RECEITAS_SEMENTE`` (64 hex da semente e 16 hex da
+identidade da chave), no formato do minisign, com a data da assinatura no comentário de confiança
+(a extensão recusa o índice sem ela ou mais velho que o guardado). ``--conferir`` refaz o índice e confere que o publicado é ele, assinado pela chave
 pública que vem na extensão.
 """
 from __future__ import annotations
@@ -17,24 +17,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from validar import RAIZ, carregar_a_extensao, ler_o_anticheat, receitas, validar
+from validar import RAIZ, carregar_a_extensao, receitas, validar
 
 
 def montar(raiz: Path, extensao: Any) -> bytes:
     """O índice em bytes, em ordem de caminho."""
     from receita.formato import ler_receita
 
-    anticheat, _ = ler_o_anticheat(raiz)
     itens = []
     for arquivo in receitas(raiz):
         relativo = arquivo.relative_to(raiz).as_posix()
-        achado = extensao.CAMINHO_DA_RECEITA.match(relativo)
+        achado = extensao.CAMINHO_DA_RECEITA.fullmatch(relativo)
         bruto = arquivo.read_bytes()
         jogo = ler_receita(bruto).dados.get("jogo", {})
         itens.append({"chave": achado.group(1), "arquivo": relativo, "tamanho": len(bruto),
                       "sha256": hashlib.sha256(bruto).hexdigest(),
-                      "memoria": jogo.get("leitura_de_memoria") == "pede",  # (noqa-acento)
-                      "anticheat": achado.group(1) in anticheat})
+                      "memoria": jogo.get("leitura_de_memoria") == "pede"})  # (noqa-acento)
     return (json.dumps({"formato": 1, "receitas": itens}, ensure_ascii=False, indent=2)
             + "\n").encode("utf-8")
 

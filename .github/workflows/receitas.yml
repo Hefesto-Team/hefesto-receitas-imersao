@@ -6,26 +6,55 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   validar:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Hefesto-Team/hefesto-mod-imersao
+          ref: 0000000000000000000000000000000000000000
           path: .extensao
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Cada receita passa pelo validador da extensão
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
         run: python3 ferramentas/validar.py --extensao .extensao
+      - name: As ferramentas passam nas próprias provas
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          EXTENSAO: .extensao
+        run: python3 -m unittest discover -s testes
+
+  assinar:
+    needs: validar
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Hefesto-Team/hefesto-mod-imersao
+          ref: 0000000000000000000000000000000000000000
+          path: .extensao
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: O índice assinado no fecho do PR aceito
-        if: github.event_name == 'push'
         env:
           HEFESTO_RECEITAS_SEMENTE: ${{ secrets.HEFESTO_RECEITAS_SEMENTE }}
+          PYTHONDONTWRITEBYTECODE: "1"
         run: |
           python3 ferramentas/indice.py --extensao .extensao --assinar
           python3 ferramentas/indice.py --extensao .extensao --conferir
