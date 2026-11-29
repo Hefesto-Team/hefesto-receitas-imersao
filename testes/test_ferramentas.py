@@ -128,7 +128,7 @@ class OIndiceSoCarregaOQueAExtensaoLe(unittest.TestCase):
 
 
 def _jobs() -> dict[str, str]:
-    partes = re.split(r"^  ([a-z_]+):\n", FLUXO.split("\njobs:\n", 1)[1], flags=re.M)
+    partes = re.split(r"^  ([a-z_]+):\n", FLUXO.split("\njobs:\n", 1)[1], flags=re.MULTILINE)
     return {partes[i]: partes[i + 1] for i in range(1, len(partes) - 1, 2)}
 
 
