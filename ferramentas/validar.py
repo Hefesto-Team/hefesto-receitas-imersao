@@ -58,7 +58,8 @@ def arquivos_do_repositorio(raiz: Path) -> list[str]:
     fora dele, tudo fora a pasta ``.git``, o ``__pycache__`` e a ``.extensao`` do CI."""
     do_git = _do_git(raiz)
     if do_git is not None:
-        return sorted(p for p in do_git if os.path.lexists(raiz / p) and not (raiz / p).is_dir())
+        return sorted(p for p in do_git if os.path.lexists(raiz / p)
+                      and ((raiz / p).is_symlink() or not (raiz / p).is_dir()))
     achados = []
     for caminho in sorted(raiz.rglob("*")):
         relativo = caminho.relative_to(raiz).as_posix()

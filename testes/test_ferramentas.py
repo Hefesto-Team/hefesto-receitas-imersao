@@ -86,6 +86,24 @@ class OValidadorRecusaOQueNaoEReceita(unittest.TestCase):
         self.assertTrue(any(e.startswith("ferramentas/atalho.py: atalho") for e in self.erros()),
                         self.erros())
 
+    def test_o_atalho_para_uma_pasta_recusa_dentro_e_fora_do_git(self) -> None:
+        fora = Path(self._pasta.name + "-fora")
+        (fora / "sub").mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, fora)
+        for atalho in ("steam/steam_app_2", "ferramentas/pasta"):
+            (self.raiz / atalho).symlink_to(fora)
+        for com_git in (False, True):
+            if com_git:
+                if shutil.which("git") is None:
+                    self.skipTest("sem o git")
+                git = ["git", "-C", str(self.raiz)]
+                subprocess.run([*git, "init", "-q"], check=True)
+                subprocess.run([*git, "add", "-A"], check=True)
+            with self.subTest(com_git=com_git):
+                erros = self.erros()
+                for atalho in ("steam/steam_app_2", "ferramentas/pasta"):
+                    self.assertTrue(any(e.startswith(f"{atalho}: atalho") for e in erros), erros)
+
     def test_o_pycache_que_o_git_nao_rastreia_nao_conta_e_o_rastreado_conta(self) -> None:
         if shutil.which("git") is None:
             self.skipTest("sem o git")
