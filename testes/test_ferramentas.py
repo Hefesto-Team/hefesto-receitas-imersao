@@ -12,6 +12,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
+from unittest import mock
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "ferramentas"))
@@ -24,11 +26,15 @@ BAIXADA = r"repository: Hefesto-Team/hefesto-mod-imersao\n((?:\s+[a-z-]+: .*\n)+
 FLUXO = (RAIZ / ".github" / "workflows" / "receitas.yml").read_text(encoding="utf-8")
 
 
-def _extensao() -> object:
+def _pasta_da_extensao() -> Path:
     pasta = Path(os.environ.get("EXTENSAO") or RAIZ.parent / "hefesto-mod-imersao")
     if not (pasta / "comunidade.py").is_file():
         raise unittest.SkipTest("sem a extensão: aponte EXTENSAO")
-    return validar.carregar_a_extensao(pasta.resolve())
+    return pasta.resolve()
+
+
+def _extensao() -> Any:
+    return validar.carregar_a_extensao(_pasta_da_extensao())
 
 
 def _repositorio(pasta: Path) -> Path:
@@ -125,6 +131,46 @@ class OIndiceSoCarregaOQueAExtensaoLe(unittest.TestCase):
             itens = json.loads(indice.montar(raiz, extensao))["receitas"]
         self.assertEqual(len(itens), 1)
         self.assertEqual(set(itens[0]), {"chave", "arquivo", "tamanho", "sha256", "memoria"})
+
+
+PRIMEIRA = RAIZ / "steam" / "steam_app_1912410" / "minecraft-dungeons-ii.json"
+
+
+class APrimeiraReceitaEntraNoIndiceAssinado(unittest.TestCase):
+    def test_o_repositorio_de_agora_passa_no_validador_e_a_primeira_receita_e_do_jogo_da_pasta(
+            self) -> None:
+        extensao = _extensao()
+        self.assertEqual(validar.validar(RAIZ, extensao), [])
+        dados = json.loads(PRIMEIRA.read_text(encoding="utf-8"))
+        self.assertEqual(dados["jogo"]["chave"], "steam_app_1912410")
+
+    def test_a_primeira_receita_entra_no_indice_e_a_extensao_confere_a_assinatura_e_a_data(
+            self) -> None:
+        extensao = _extensao()
+        semente, ident = bytes(range(32)), b"provas00"
+        publica = extensao.chave_publica_minisign(semente, ident)
+        anterior = extensao.CHAVE_PUBLICA
+        with tempfile.TemporaryDirectory(prefix="hv-i29-") as pasta:
+            raiz = _repositorio(Path(pasta))
+            destino = raiz / "steam" / "steam_app_1912410" / PRIMEIRA.name
+            destino.parent.mkdir(parents=True)
+            shutil.copy(PRIMEIRA, destino)
+            argv = ["indice.py", "--extensao", str(_pasta_da_extensao()), "--raiz", str(raiz)]
+            ambiente = {"HEFESTO_RECEITAS_SEMENTE": (semente + ident).hex()}
+            extensao.CHAVE_PUBLICA = publica
+            try:
+                with mock.patch.dict(os.environ, ambiente), mock.patch.object(
+                        sys, "argv", [*argv, "--assinar"]):
+                    self.assertEqual(indice.main(), 0)
+                with mock.patch.object(sys, "argv", [*argv, "--conferir"]):
+                    self.assertEqual(indice.main(), 0)
+                lido = extensao.ler_o_indice((raiz / "indice.json").read_bytes(),
+                                             (raiz / "indice.json.minisig").read_bytes(), publica)
+            finally:
+                extensao.CHAVE_PUBLICA = anterior
+        self.assertIn(("steam_app_1912410", "minecraft-dungeons-ii", False),
+                      [(e.chave, e.nome, e.memoria) for e in lido])
+        self.assertGreaterEqual(lido.data.year, 2026)
 
 
 def _jobs() -> dict[str, str]:

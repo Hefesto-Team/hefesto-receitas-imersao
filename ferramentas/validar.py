@@ -13,6 +13,7 @@ jogo».
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -37,28 +38,32 @@ def carregar_a_extensao(pasta: Path) -> Any:
     return comunidade
 
 
-def _rastreados(raiz: Path) -> set[str]:
-    """Os caminhos que o git rastreia (vazio fora de um checkout)."""
+def _do_git(raiz: Path) -> set[str] | None:
+    """Os caminhos que o git vê: os rastreados e os novos que o ``.gitignore`` não esconde;
+    ``None`` fora de um checkout. O que o git ignora e ninguém rastreia (``__pycache__``, a
+    extensão baixada em ``.extensao``) não entra, e o arquivo posto à força no PR é rastreado."""
+    achados: set[str] = set()
     try:
-        feito = subprocess.run(["git", "-C", str(raiz), "ls-files", "-z"], capture_output=True,
-                               check=True, timeout=30)
+        for extra in ([], ["--others", "--exclude-standard"]):
+            feito = subprocess.run(["git", "-C", str(raiz), "ls-files", "-z", *extra],
+                                   capture_output=True, check=True, timeout=30)
+            achados |= {p for p in feito.stdout.decode("utf-8", "replace").split("\0") if p}
     except (OSError, subprocess.SubprocessError):
-        return set()
-    return {p for p in feito.stdout.decode("utf-8", "replace").split("\0") if p}
+        return None
+    return achados
 
 
 def arquivos_do_repositorio(raiz: Path) -> list[str]:
-    """Todo arquivo e atalho do repositório, relativo à raiz, fora a pasta ``.git`` e, quando o
-    git não os rastreia, o ``__pycache__`` e a extensão que o CI baixa em ``.extensao``."""
-    rastreados = _rastreados(raiz)
+    """Todo arquivo e atalho do repositório, relativo à raiz. Num checkout do git, o que ele vê;
+    fora dele, tudo fora a pasta ``.git``, o ``__pycache__`` e a ``.extensao`` do CI."""
+    do_git = _do_git(raiz)
+    if do_git is not None:
+        return sorted(p for p in do_git if os.path.lexists(raiz / p) and not (raiz / p).is_dir())
     achados = []
     for caminho in sorted(raiz.rglob("*")):
         relativo = caminho.relative_to(raiz).as_posix()
-        if relativo == ".git" or relativo.startswith(".git/"):
-            continue
         partes = relativo.split("/")
-        if relativo not in rastreados and (
-                "__pycache__" in partes or partes[0] == PASTA_DA_EXTENSAO):
+        if partes[0] in (".git", PASTA_DA_EXTENSAO) or "__pycache__" in partes:
             continue
         if caminho.is_symlink() or caminho.is_file():
             achados.append(relativo)

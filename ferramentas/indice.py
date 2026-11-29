@@ -40,7 +40,8 @@ def montar(raiz: Path, extensao: Any) -> bytes:
 def _ja_assinado(raiz: Path, indice: bytes, extensao: Any) -> bool:
     try:
         publicado = (raiz / "indice.json").read_bytes()
-        extensao.ler_o_indice(publicado, (raiz / "indice.json.minisig").read_bytes())
+        extensao.ler_o_indice(publicado, (raiz / "indice.json.minisig").read_bytes(),
+                              extensao.CHAVE_PUBLICA)
     except (OSError, ValueError):
         return False
     return publicado == indice
@@ -76,7 +77,8 @@ def main() -> int:
         return 0
     publicado = (lidos.raiz / "indice.json").read_bytes()
     try:
-        extensao.ler_o_indice(publicado, (lidos.raiz / "indice.json.minisig").read_bytes())
+        extensao.ler_o_indice(publicado, (lidos.raiz / "indice.json.minisig").read_bytes(),
+                              extensao.CHAVE_PUBLICA)
     except ValueError as exc:
         print(f"a assinatura do índice publicado não fecha: {exc}")
         return 1
