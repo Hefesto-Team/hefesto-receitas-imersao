@@ -21,7 +21,7 @@ from typing import Any
 
 RAIZ = Path(__file__).resolve().parents[1]
 CONHECIDOS = frozenset({
-    "README.md", "LICENSE", "LICENSE-RECEITAS", "indice.json", "indice.json.minisig", ".gitignore",
+    "README.md", "LICENSE", "LICENSE-RECEITAS", "indice.json", "indice.json.minisig", ".gitignore", ".mailmap",
     ".github/workflows/receitas.yml", "ferramentas/indice.py", "ferramentas/validar.py",
     "testes/test_ferramentas.py",
 })
