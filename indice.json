@@ -1,4 +1,12 @@
 {
   "formato": 1,
-  "receitas": []
+  "receitas": [
+    {
+      "chave": "steam_app_1912410",
+      "arquivo": "steam/steam_app_1912410/minecraft-dungeons-ii.json",
+      "tamanho": 7765,
+      "sha256": "42e7f49db4234b2d68a23c898efccbf4b9560042a43659ee02d542d6714f9a97",
+      "memoria": false
+    }
+  ]
 }
