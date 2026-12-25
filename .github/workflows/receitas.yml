@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Hefesto-Team/hefesto-mod-imersao
-          ref: 07a918d066418f5c59349e113523f1f467a2729b
+          ref: 0ba47bbcd1b20eccda5205bfc44c0f83160cd51a
           path: .extensao
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Hefesto-Team/hefesto-mod-imersao
-          ref: 07a918d066418f5c59349e113523f1f467a2729b
+          ref: 0ba47bbcd1b20eccda5205bfc44c0f83160cd51a
           path: .extensao
           persist-credentials: false
       - uses: actions/setup-python@v5

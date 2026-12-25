@@ -38,7 +38,7 @@ O índice é assinado com Ed25519 sobre o BLAKE2b-512 do arquivo, no formato do 
 pública vem dentro da extensão. Quem quiser conferir com o próprio minisign:
 
 ```
-minisign -Vm indice.json -P RWRsvpXda7nQaYoylSuh7T/EnLZkT+oVI+Snnok9KNqlRsrhojRS+rOF
+minisign -Vm indice.json -P RWTyFRrFpe6l076rdFeE3UmTEhpyMbVgJ8TL7rbiRDT9xpAeZ3a9+r7F
 ```
 
 O comentário de confiança da assinatura leva a data (`indice AAAA-MM-DDTHH:MM:SSZ`): a extensão
